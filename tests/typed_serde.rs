@@ -1,3 +1,5 @@
+#![cfg(feature = "serde")]
+
 use qiml::{de, se};
 use serde::{Deserialize, Serialize};
 

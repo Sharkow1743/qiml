@@ -1,3 +1,5 @@
+#![cfg(feature = "serde")]
+
 use qiml::{Document, from_str};
 
 #[test]

@@ -93,12 +93,14 @@ pub enum ErrorKind {
     Custom(String),
 }
 
+#[cfg(feature = "serde")]
 impl serde::de::Error for Error {
     fn custom<T: std::fmt::Display>(msg: T) -> Self {
         Error::new(1, 1, ErrorKind::Deserialize(msg.to_string()))
     }
 }
 
+#[cfg(feature = "serde")]
 impl serde::ser::Error for Error {
     fn custom<T: std::fmt::Display>(msg: T) -> Self {
         Error::new(1, 1, ErrorKind::Serialize(msg.to_string()))
