@@ -1,7 +1,9 @@
 use crate::error::Result;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Document {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub header: Option<String>,
     pub nodes: Vec<Node>,
 }
@@ -19,17 +21,20 @@ impl Document {
     }
 
     pub fn parse(s: &str) -> Result<Self> {
-        crate::from_str(s)
+        crate::reader::Reader::from_str(s)?.read_document()
     }
 
     pub fn to_string(&self) -> Result<String> {
-        crate::to_string(self)
+        let mut w = crate::writer::Writer::new(Vec::new());
+        w.write_document(self)?;
+        String::from_utf8(w.into_inner()).map_err(|e| crate::error::Error::custom(e.to_string()))
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
     pub name: String,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub params: Vec<Param>,
     pub body: NodeBody,
 }
@@ -45,10 +50,6 @@ impl Node {
 
     pub fn leaf(name: impl Into<String>) -> Self {
         Self::new(name, NodeBody::Empty)
-    }
-
-    pub fn empty_container(name: impl Into<String>) -> Self {
-        Self::new(name, NodeBody::Container(Vec::new()))
     }
 
     pub fn container(name: impl Into<String>, children: Vec<Node>) -> Self {
@@ -109,10 +110,6 @@ impl Node {
             .and_then(|p| p.value.as_deref())
     }
 
-    pub fn get_param(&self, key: &str) -> Option<&Param> {
-        self.params.iter().find(|p| p.key == key)
-    }
-
     pub fn has_flag(&self, key: &str) -> bool {
         self.params
             .iter()
@@ -128,10 +125,10 @@ impl Node {
     }
 }
 
-/// A node parameter. Value is `None` for a flag, and `Some` for `key="value"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Param {
     pub key: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub value: Option<String>,
 }
 
@@ -155,29 +152,18 @@ impl Param {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NodeBody {
     Empty,
     Container(Vec<Node>),
     Value {
         text: String,
+        #[serde(skip_serializing_if = "Option::is_none", default)]
         footer: Option<String>,
     },
 }
 
 impl NodeBody {
-    pub fn is_empty(&self) -> bool {
-        matches!(self, NodeBody::Empty)
-    }
-
-    pub fn is_container(&self) -> bool {
-        matches!(self, NodeBody::Container(_))
-    }
-
-    pub fn is_value(&self) -> bool {
-        matches!(self, NodeBody::Value { .. })
-    }
-
     pub fn children(&self) -> Option<&[Node]> {
         match self {
             NodeBody::Container(c) => Some(c),

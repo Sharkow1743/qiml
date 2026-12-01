@@ -323,7 +323,14 @@ fn next_event<'s>(
                 .to_string(),
         ))),
 
-        Some(ch) if is_ident_start(ch) => {
+        None => {
+            *pos = c.pos;
+            *line = c.line;
+            *column = c.column;
+            Ok(Event::Eof)
+        }
+
+        _ => {
             *node_seen = true;
             let name = c.parse_ident()?;
 
@@ -494,17 +501,6 @@ fn next_event<'s>(
                     "unexpected character '{other}' after node"
                 )))),
             }
-        }
-
-        Some(other) => Err(c.error(ErrorKind::UnexpectedToken(format!(
-            "unexpected character '{other}'"
-        )))),
-
-        None => {
-            *pos = c.pos;
-            *line = c.line;
-            *column = c.column;
-            Ok(Event::Eof)
         }
     }
 }

@@ -1,33 +1,14 @@
-use std::fmt;
+use thiserror::Error;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Error, Debug, Clone, PartialEq, Eq)]
+#[error("qiml error at line {line}, column {column}: {kind}")]
 pub struct Error {
     pub line: usize,
     pub column: usize,
+    #[source]
     pub kind: ErrorKind,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ErrorKind {
-    BareCarriageReturn,
-    MultipleHeaders,
-    HeaderAfterNode,
-    InvalidHeader(String),
-    InvalidIdentifier(String),
-    DuplicateParamKey(String),
-    InvalidParam(String),
-    InvalidString(String),
-    UnmatchedOpenBracket(String),
-    UnmatchedCloseBracket,
-    InvalidContainerSyntax(String),
-    InvalidValueSyntax(String),
-    InvalidFooter(String),
-    UnexpectedToken(String),
-    UnexpectedEof,
-    Io(String),
-    Custom(String),
 }
 
 impl Error {
@@ -35,11 +16,11 @@ impl Error {
         Self { line, column, kind }
     }
 
-    pub fn io(msg: impl Into<String>) -> Self {
+    pub fn io(err: impl std::fmt::Display) -> Self {
         Self {
             line: 1,
             column: 1,
-            kind: ErrorKind::Io(msg.into()),
+            kind: ErrorKind::Io(err.to_string()),
         }
     }
 
@@ -52,42 +33,74 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "qiml error at line {}, column {}: {}",
-            self.line, self.column, self.kind
-        )
+#[derive(Error, Debug, Clone, PartialEq, Eq)]
+pub enum ErrorKind {
+    #[error("bare carriage return '\\r' not followed by '\\n'")]
+    BareCarriageReturn,
+
+    #[error("multiple headers")]
+    MultipleHeaders,
+
+    #[error("header appears after a node")]
+    HeaderAfterNode,
+
+    #[error("invalid header: {0}")]
+    InvalidHeader(String),
+
+    #[error("invalid identifier: {0}")]
+    InvalidIdentifier(String),
+
+    #[error("duplicate parameter key '{0}'")]
+    DuplicateParamKey(String),
+
+    #[error("invalid parameter: {0}")]
+    InvalidParam(String),
+
+    #[error("invalid quoted string: {0}")]
+    InvalidString(String),
+
+    #[error("unmatched '[' bracket: {0}")]
+    UnmatchedOpenBracket(String),
+
+    #[error("unmatched ']' bracket")]
+    UnmatchedCloseBracket,
+
+    #[error("invalid container block: {0}")]
+    InvalidContainerSyntax(String),
+
+    #[error("invalid value: {0}")]
+    InvalidValueSyntax(String),
+
+    #[error("invalid footer: {0}")]
+    InvalidFooter(String),
+
+    #[error("unexpected token: {0}")]
+    UnexpectedToken(String),
+
+    #[error("unexpected end of file")]
+    UnexpectedEof,
+
+    #[error("I/O error: {0}")]
+    Io(String),
+
+    #[error("serde deserialization error: {0}")]
+    Deserialize(String),
+
+    #[error("serde serialization error: {0}")]
+    Serialize(String),
+
+    #[error("{0}")]
+    Custom(String),
+}
+
+impl serde::de::Error for Error {
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        Error::new(1, 1, ErrorKind::Deserialize(msg.to_string()))
     }
 }
 
-impl fmt::Display for ErrorKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ErrorKind::BareCarriageReturn => {
-                write!(f, "bare carriage return '\\r' not followed by '\\n'")
-            }
-            ErrorKind::MultipleHeaders => write!(f, "multiple '!<type>' headers"),
-            ErrorKind::HeaderAfterNode => write!(f, "'!<type>' header appearing after a node"),
-            ErrorKind::InvalidHeader(msg) => write!(f, "invalid header: {msg}"),
-            ErrorKind::InvalidIdentifier(msg) => write!(f, "invalid identifier: {msg}"),
-            ErrorKind::DuplicateParamKey(key) => write!(f, "duplicate parameter key '{key}'"),
-            ErrorKind::InvalidParam(msg) => write!(f, "invalid parameter syntax: {msg}"),
-            ErrorKind::InvalidString(msg) => write!(f, "invalid quoted string: {msg}"),
-            ErrorKind::UnmatchedOpenBracket(msg) => write!(f, "unmatched '[' bracket: {msg}"),
-            ErrorKind::UnmatchedCloseBracket => write!(f, "unmatched ']' bracket"),
-            ErrorKind::InvalidContainerSyntax(msg) => {
-                write!(f, "invalid container block syntax: {msg}")
-            }
-            ErrorKind::InvalidValueSyntax(msg) => write!(f, "invalid value syntax: {msg}"),
-            ErrorKind::InvalidFooter(msg) => write!(f, "invalid footer '@': {msg}"),
-            ErrorKind::UnexpectedToken(msg) => write!(f, "unexpected token: {msg}"),
-            ErrorKind::UnexpectedEof => write!(f, "unexpected end of file"),
-            ErrorKind::Io(msg) => write!(f, "I/O error: {msg}"),
-            ErrorKind::Custom(msg) => write!(f, "{msg}"),
-        }
+impl serde::ser::Error for Error {
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        Error::new(1, 1, ErrorKind::Serialize(msg.to_string()))
     }
 }
-
-impl std::error::Error for Error {}
