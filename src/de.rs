@@ -282,16 +282,26 @@ impl<'de> Deserializer<'de> for ParamValueDeserializer {
         match &self.0 {
             ParamValue::Enum(s) if s == "true" => visitor.visit_bool(true),
             ParamValue::Enum(s) if s == "false" => visitor.visit_bool(false),
-            _ => self.deserialize_any(visitor),
+            ParamValue::Enum(s) => Err(Error::custom(format!(
+                "expected boolean enum (true/false), found '{s}'"
+            ))),
+            ParamValue::String(s) => Err(Error::custom(format!(
+                "expected unquoted boolean (true/false), found quoted string \"{s}\""
+            ))),
         }
     }
 
     fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        visitor.visit_string(self.into_string())
+        match self.0 {
+            ParamValue::String(s) => visitor.visit_string(s),
+            ParamValue::Enum(e) => Err(Error::custom(format!(
+                "expected quoted string, found unquoted enum '{e}'"
+            ))),
+        }
     }
 
     fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        visitor.visit_string(self.into_string())
+        self.deserialize_str(visitor)
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
@@ -304,7 +314,12 @@ impl<'de> Deserializer<'de> for ParamValueDeserializer {
         _variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value> {
-        visitor.visit_enum(self.into_string().into_deserializer())
+        match self.0 {
+            ParamValue::Enum(e) => visitor.visit_enum(e.into_deserializer()),
+            ParamValue::String(s) => Err(Error::custom(format!(
+                "expected unquoted enum, found quoted string \"{s}\""
+            ))),
+        }
     }
 
     serde::forward_to_deserialize_any! {

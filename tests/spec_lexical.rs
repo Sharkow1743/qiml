@@ -83,7 +83,10 @@ fn test_identifier_rules() {
 fn test_quoted_string_escapes() {
     let input = r#"node msg="Hello \"World\" \\ \n \r \t""#;
     let doc = from_str(input).unwrap();
-    assert_eq!(doc.nodes[0].get("msg"), Some("Hello \"World\" \\ \n \r \t"));
+    assert_eq!(
+        doc.nodes[0].get_str("msg"),
+        Some("Hello \"World\" \\ \n \r \t")
+    );
 }
 
 #[test]

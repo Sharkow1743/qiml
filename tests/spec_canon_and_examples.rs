@@ -23,7 +23,7 @@ fn test_spec_example_generic_document() {
     assert_eq!(children.len(), 3);
 
     assert_eq!(children[0].name, "route");
-    assert_eq!(children[0].get("path"), Some("/api"));
+    assert_eq!(children[0].get_str("path"), Some("/api"));
     assert_eq!(children[0].body.value_text(), Some("proxy-pass"));
 
     assert_eq!(children[1].name, "allow-origin");
@@ -46,7 +46,7 @@ metadata [
 	length | 04:00.001
 	voice id="v1" role=primary kind=person | Lead
 	voice id="v2" role=secondary kind=person | Harmony A
-	source kind=provider name="unison" | https://unison.betterlyrics.org/song/xyz
+	source kind="provider" name="unison" | https://unison.betterlyrics.org/song/xyz
 ]
 lyrics [
 	line offset="00:48.554" duration="2.844" voice="v1" | Take ~away ~what ~I ~have ~known
@@ -79,12 +79,12 @@ lyrics [
 
     let lyrics = &doc.nodes[1];
     let lines = lyrics.body.children().unwrap();
-    assert_eq!(lines[0].get("offset"), Some("00:48.554"));
+    assert_eq!(lines[0].get_str("offset"), Some("00:48.554"));
     assert_eq!(
         lines[0].body.footer(),
         Some("0.461 0.515 1.266 1.582 2.271")
     );
-    assert_eq!(lines[3].get("voice"), Some("v1 v2"));
+    assert_eq!(lines[3].get_str("voice"), Some("v1 v2"));
 
     let out = to_string(&doc).unwrap();
     let reparsed = from_str(&out).unwrap();

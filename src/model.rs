@@ -110,23 +110,16 @@ impl Node {
         &self.params
     }
 
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.params
-            .iter()
-            .find(|p| p.key == key)
-            .map(|p| p.value.as_str())
-    }
-
-    pub fn get_value(&self, key: &str) -> Option<&ParamValue> {
+    pub fn get(&self, key: &str) -> Option<&ParamValue> {
         self.params.iter().find(|p| p.key == key).map(|p| &p.value)
     }
 
     pub fn get_str(&self, key: &str) -> Option<&str> {
-        self.get_value(key).and_then(ParamValue::as_string)
+        self.get(key).and_then(ParamValue::as_string)
     }
 
     pub fn get_enum(&self, key: &str) -> Option<&str> {
-        self.get_value(key).and_then(ParamValue::as_enum)
+        self.get(key).and_then(ParamValue::as_enum)
     }
 
     pub fn body(&self) -> &NodeBody {
