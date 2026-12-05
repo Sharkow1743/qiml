@@ -32,17 +32,26 @@ fn test_header_validation() {
 
 #[test]
 fn test_parameter_syntax() {
-    // Mixed flags and key-value
-    let doc = from_str(r#"node flag1 key="value" flag2"#).unwrap();
+    // Mixed enum and key-value strings
+    let doc = from_str(r#"node mode=fast key="value" enabled=true"#).unwrap();
     let node = &doc.nodes[0];
-    assert!(node.has_flag("flag1"));
-    assert_eq!(node.get("key"), Some("value"));
-    assert!(node.has_flag("flag2"));
+    assert_eq!(node.get_enum("mode"), Some("fast"));
+    assert_eq!(node.get_str("mode"), None);
+    assert_eq!(node.get_str("key"), Some("value"));
+    assert_eq!(node.get_enum("key"), None);
+    assert_eq!(node.get_enum("enabled"), Some("true"));
 
-    // Unquoted parameter values are forbidden
-    let unquoted = "node key=value\n";
+    // Bare flags are forbidden
+    let bare_flag = "node flag\n";
     assert!(matches!(
-        from_str(unquoted).unwrap_err().kind,
+        from_str(bare_flag).unwrap_err().kind,
+        ErrorKind::InvalidParam(_)
+    ));
+
+    // Unquoted non-identifier values are forbidden
+    let unquoted_num = "node key=123\n";
+    assert!(matches!(
+        from_str(unquoted_num).unwrap_err().kind,
         ErrorKind::InvalidParam(_)
     ));
 
@@ -59,17 +68,15 @@ fn test_parameter_syntax() {
 
 #[test]
 fn test_duplicate_parameter_keys_forbidden() {
-    // Duplicate key-value
     let dup_kv = r#"node key="a" key="b""#;
     assert!(matches!(
         from_str(dup_kv).unwrap_err().kind,
         ErrorKind::DuplicateParamKey(k) if k == "key"
     ));
 
-    // Duplicate flag and key-value
-    let dup_flag_kv = r#"node key key="b""#;
+    let dup_enum_kv = r#"node key=a key="b""#;
     assert!(matches!(
-        from_str(dup_flag_kv).unwrap_err().kind,
+        from_str(dup_enum_kv).unwrap_err().kind,
         ErrorKind::DuplicateParamKey(k) if k == "key"
     ));
 }

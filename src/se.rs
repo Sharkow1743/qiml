@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use crate::model::{Document, Node, NodeBody, Param};
+use crate::model::{Document, Node, NodeBody, Param, ParamValue};
 use serde::ser::{self, Serialize, Serializer};
 
 /// Serialize any serde type `T` into an NBF string.
@@ -530,12 +530,11 @@ impl<'a> ser::SerializeMap for &'a mut StructToNode {
             .ok_or_else(|| Error::custom("missing struct field"))?;
 
         if let Some(param_key) = field.strip_prefix('@') {
-            if let Ok(b) = to_value_string(value) {
-                if b == "true" {
-                    self.params.push(Param::flag(param_key));
-                } else if b != "false" {
-                    self.params.push(Param::key_value(param_key, b));
-                }
+            if let Some(pv) = to_param_value(value)? {
+                self.params.push(Param {
+                    key: param_key.to_string(),
+                    value: pv,
+                });
             }
         } else if field == "$text" || field == "$value" {
             self.text = Some(to_value_string(value)?);
@@ -602,4 +601,141 @@ fn value_to_node<T: ?Sized + Serialize>(name: &str, value: &T) -> Result<Node> {
         params: st.params,
         body,
     })
+}
+
+fn to_param_value<T: ?Sized + Serialize>(value: &T) -> Result<Option<ParamValue>> {
+    struct ParamSerializer;
+    impl Serializer for ParamSerializer {
+        type Ok = Option<ParamValue>;
+        type Error = Error;
+        type SerializeSeq = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeTuple = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeTupleStruct = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeTupleVariant = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeMap = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeStruct = ser::Impossible<Option<ParamValue>, Error>;
+        type SerializeStructVariant = ser::Impossible<Option<ParamValue>, Error>;
+
+        fn serialize_bool(self, v: bool) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::Enum(v.to_string())))
+        }
+        fn serialize_i8(self, v: i8) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_i16(self, v: i16) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_i32(self, v: i32) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_i64(self, v: i64) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_u8(self, v: u8) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_u16(self, v: u16) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_u32(self, v: u32) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_u64(self, v: u64) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_f32(self, v: f32) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_f64(self, v: f64) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_char(self, v: char) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_str(self, v: &str) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::String(v.to_string())))
+        }
+        fn serialize_bytes(self, _v: &[u8]) -> Result<Option<ParamValue>> {
+            Err(Error::custom("unsupported bytes in param"))
+        }
+        fn serialize_none(self) -> Result<Option<ParamValue>> {
+            Ok(None)
+        }
+        fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Option<ParamValue>> {
+            value.serialize(self)
+        }
+        fn serialize_unit(self) -> Result<Option<ParamValue>> {
+            Ok(None)
+        }
+        fn serialize_unit_struct(self, _name: &'static str) -> Result<Option<ParamValue>> {
+            Ok(None)
+        }
+        fn serialize_unit_variant(
+            self,
+            _name: &'static str,
+            _idx: u32,
+            variant: &'static str,
+        ) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::Enum(variant.to_string())))
+        }
+        fn serialize_newtype_struct<T: ?Sized + Serialize>(
+            self,
+            _name: &'static str,
+            value: &T,
+        ) -> Result<Option<ParamValue>> {
+            value.serialize(self)
+        }
+        fn serialize_newtype_variant<T: ?Sized + Serialize>(
+            self,
+            _name: &'static str,
+            _idx: u32,
+            variant: &'static str,
+            _value: &T,
+        ) -> Result<Option<ParamValue>> {
+            Ok(Some(ParamValue::Enum(variant.to_string())))
+        }
+        fn serialize_seq(self, _len: Option<usize>) -> Result<Self::SerializeSeq> {
+            Err(Error::custom("cannot serialize seq to param"))
+        }
+        fn serialize_tuple(self, _len: usize) -> Result<Self::SerializeTuple> {
+            Err(Error::custom("cannot serialize tuple to param"))
+        }
+        fn serialize_tuple_struct(
+            self,
+            _name: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeTupleStruct> {
+            Err(Error::custom("cannot serialize tuple struct to param"))
+        }
+        fn serialize_tuple_variant(
+            self,
+            _name: &'static str,
+            _idx: u32,
+            _variant: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeTupleVariant> {
+            Err(Error::custom("cannot serialize tuple variant to param"))
+        }
+        fn serialize_map(self, _len: Option<usize>) -> Result<Self::SerializeMap> {
+            Err(Error::custom("cannot serialize map to param"))
+        }
+        fn serialize_struct(
+            self,
+            _name: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeStruct> {
+            Err(Error::custom("cannot serialize struct to param"))
+        }
+        fn serialize_struct_variant(
+            self,
+            _name: &'static str,
+            _idx: u32,
+            _variant: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeStructVariant> {
+            Err(Error::custom("cannot serialize struct variant to param"))
+        }
+    }
+
+    value.serialize(ParamSerializer)
 }

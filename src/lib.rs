@@ -12,7 +12,7 @@ pub mod writer;
 pub use de::{from_document, from_reader as de_from_reader, from_str as de_from_str};
 pub use error::{Error, ErrorKind, Result};
 pub use events::{Event, NodeEnd, NodeLeaf, NodeStart, NodeValue};
-pub use model::{Document, Node, NodeBody, Param};
+pub use model::{Document, Node, NodeBody, Param, ParamValue};
 pub use reader::{Reader, trim_ws};
 #[cfg(feature = "serde")]
 pub use se::{to_document, to_string as se_to_string};

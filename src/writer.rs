@@ -1,6 +1,6 @@
 use crate::error::{Error, Result};
 use crate::events::Event;
-use crate::model::{Document, Node, NodeBody, Param};
+use crate::model::{Document, Node, NodeBody, Param, ParamValue};
 use crate::reader::trim_ws;
 use std::borrow::Borrow;
 use std::io::Write;
@@ -67,11 +67,15 @@ impl<W: Write> Writer<W> {
     fn write_params(&mut self, params: &[Param]) -> Result<()> {
         for p in params {
             write!(self.inner, " ").map_err(|e| Error::io(e.to_string()))?;
-            if let Some(ref val) = p.value {
-                write!(self.inner, "{}=\"{}\"", p.key, escape_string(val))
-                    .map_err(|e| Error::io(e.to_string()))?;
-            } else {
-                write!(self.inner, "{}", p.key).map_err(|e| Error::io(e.to_string()))?;
+            match &p.value {
+                ParamValue::String(val) => {
+                    write!(self.inner, "{}=\"{}\"", p.key, escape_string(val))
+                        .map_err(|e| Error::io(e.to_string()))?;
+                }
+                ParamValue::Enum(val) => {
+                    write!(self.inner, "{}={}", p.key, val)
+                        .map_err(|e| Error::io(e.to_string()))?;
+                }
             }
         }
         Ok(())

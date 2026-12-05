@@ -18,9 +18,9 @@ An optional header at the top of the document
 ### Nodes and parameters
 A node begins with its name followed by parameters separated by whitespace. Nodes can be either container or value
 
-There are two types of parameters: key-value and flag. First ones are written as `key="val"`. Flags are written as just name. Parameters cannot have same name
+There are two types of parameters: string (`key="val"`) and enum/identifier (`key=option`). Parameters cannot share the same key name
 ```qiml
-node param1="val" param2
+node param1="val" param2=option
 ```
 
 ### Node content
@@ -43,7 +43,7 @@ Example that uses all features:
 ```qiml
 !header
 
-value_node flag key="value"
+value_node key="value" key=option
 empty_container []
 
 container [

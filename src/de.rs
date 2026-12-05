@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use crate::model::{Document, Node, NodeBody};
+use crate::model::{Document, Node, NodeBody, ParamValue};
 use crate::reader::Reader;
 use serde::de::{
     DeserializeOwned, DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqAccess,
@@ -172,7 +172,7 @@ impl<'de> Deserializer<'de> for NodeDeserializer {
 }
 
 enum NodeFieldEntry {
-    Param { value: Option<String> },
+    Param { value: ParamValue },
     ValueText(String),
     Footer(String),
     ChildNode(Node),
@@ -233,10 +233,7 @@ impl<'de> MapAccess<'de> for NodeMapAccess {
             .take()
             .ok_or_else(|| Error::custom("missing map value"))?;
         match entry {
-            NodeFieldEntry::Param { value } => match value {
-                Some(v) => seed.deserialize(v.into_deserializer()),
-                None => seed.deserialize(true.into_deserializer()), // flags parse as boolean true
-            },
+            NodeFieldEntry::Param { value } => seed.deserialize(ParamValueDeserializer(value)),
             NodeFieldEntry::ValueText(text) => seed.deserialize(text.into_deserializer()),
             NodeFieldEntry::Footer(footer) => seed.deserialize(footer.into_deserializer()),
             NodeFieldEntry::ChildNode(child) => seed.deserialize(NodeDeserializer { node: child }),
@@ -257,5 +254,62 @@ impl<'de> SeqAccess<'de> for NodeSeqAccess {
         } else {
             Ok(None)
         }
+    }
+}
+
+struct ParamValueDeserializer(ParamValue);
+
+impl ParamValueDeserializer {
+    fn into_string(self) -> String {
+        match self.0 {
+            ParamValue::String(s) | ParamValue::Enum(s) => s,
+        }
+    }
+}
+
+impl<'de> Deserializer<'de> for ParamValueDeserializer {
+    type Error = Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        match self.0 {
+            ParamValue::Enum(ref s) if s == "true" => visitor.visit_bool(true),
+            ParamValue::Enum(ref s) if s == "false" => visitor.visit_bool(false),
+            ParamValue::String(s) | ParamValue::Enum(s) => visitor.visit_string(s),
+        }
+    }
+
+    fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        match &self.0 {
+            ParamValue::Enum(s) if s == "true" => visitor.visit_bool(true),
+            ParamValue::Enum(s) if s == "false" => visitor.visit_bool(false),
+            _ => self.deserialize_any(visitor),
+        }
+    }
+
+    fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_string(self.into_string())
+    }
+
+    fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_string(self.into_string())
+    }
+
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_some(self)
+    }
+
+    fn deserialize_enum<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        _variants: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value> {
+        visitor.visit_enum(self.into_string().into_deserializer())
+    }
+
+    serde::forward_to_deserialize_any! {
+        i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char
+        bytes byte_buf unit unit_struct newtype_struct seq tuple
+        tuple_struct map struct identifier ignored_any
     }
 }

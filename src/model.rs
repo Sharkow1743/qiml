@@ -92,13 +92,13 @@ impl Node {
         self
     }
 
-    pub fn with_flag(mut self, key: impl Into<String>) -> Self {
-        self.params.push(Param::flag(key));
+    pub fn with_key_value(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.params.push(Param::key_value(key, value));
         self
     }
 
-    pub fn with_key_value(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
-        self.params.push(Param::key_value(key, value));
+    pub fn with_enum(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.params.push(Param::enum_value(key, value));
         self
     }
 
@@ -114,13 +114,19 @@ impl Node {
         self.params
             .iter()
             .find(|p| p.key == key)
-            .and_then(|p| p.value.as_deref())
+            .map(|p| p.value.as_str())
     }
 
-    pub fn has_flag(&self, key: &str) -> bool {
-        self.params
-            .iter()
-            .any(|p| p.key == key && p.value.is_none())
+    pub fn get_value(&self, key: &str) -> Option<&ParamValue> {
+        self.params.iter().find(|p| p.key == key).map(|p| &p.value)
+    }
+
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_string)
+    }
+
+    pub fn get_enum(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_enum)
     }
 
     pub fn body(&self) -> &NodeBody {
@@ -134,32 +140,65 @@ impl Node {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ParamValue {
+    String(String),
+    Enum(String),
+}
+
+impl ParamValue {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::String(s) | Self::Enum(s) => s,
+        }
+    }
+
+    pub fn as_string(&self) -> Option<&str> {
+        match self {
+            Self::String(s) => Some(s),
+            Self::Enum(_) => None,
+        }
+    }
+
+    pub fn as_enum(&self) -> Option<&str> {
+        match self {
+            Self::Enum(e) => Some(e),
+            Self::String(_) => None,
+        }
+    }
+
+    pub fn is_string(&self) -> bool {
+        matches!(self, Self::String(_))
+    }
+
+    pub fn is_enum(&self) -> bool {
+        matches!(self, Self::Enum(_))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Param {
     pub key: String,
-    #[cfg_attr(
-        feature = "serde",
-        serde(skip_serializing_if = "Option::is_none", default)
-    )]
-    pub value: Option<String>,
+    pub value: ParamValue,
 }
 
 impl Param {
-    pub fn flag(key: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            value: None,
-        }
-    }
-
     pub fn key_value(key: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             key: key.into(),
-            value: Some(value.into()),
+            value: ParamValue::String(value.into()),
         }
     }
 
-    pub fn is_flag(&self) -> bool {
-        self.value.is_none()
+    pub fn string(key: impl Into<String>, value: impl Into<String>) -> Self {
+        Self::key_value(key, value)
+    }
+
+    pub fn enum_value(key: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            value: ParamValue::Enum(value.into()),
+        }
     }
 }
 

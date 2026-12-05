@@ -1,6 +1,6 @@
 use crate::error::{Error, ErrorKind, Result};
 use crate::events::{Event, NodeEnd, NodeLeaf, NodeStart, NodeValue};
-use crate::model::{Document, Node, NodeBody, Param};
+use crate::model::{Document, Node, NodeBody, Param, ParamValue};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io::Read;
@@ -356,30 +356,37 @@ fn next_event<'s>(
 
                         if c.peek_byte() == Some(b'=') {
                             c.advance(); // consume '='
-                            match c.peek_byte() {
-                                Some(b' ') | Some(b'\t') => {
+                            match c.peek_char() {
+                                Some(' ') | Some('\t') => {
                                     return Err(c.error(ErrorKind::InvalidParam(
                                         "whitespace around '=' is forbidden".to_string(),
                                     )));
                                 }
-                                Some(b'"') => {
+                                Some('"') => {
                                     let val = c.parse_string()?;
                                     params.push(Param {
                                         key: key.to_string(),
-                                        value: Some(val),
+                                        value: ParamValue::String(val),
+                                    });
+                                }
+                                Some(ch) if is_ident_start(ch) => {
+                                    let val = c.parse_ident()?;
+                                    params.push(Param {
+                                        key: key.to_string(),
+                                        value: ParamValue::Enum(val.to_string()),
                                     });
                                 }
                                 _ => {
                                     return Err(c.error(ErrorKind::InvalidParam(
-                                        "unquoted parameter value is forbidden".to_string(),
+                                        "parameter value must be a quoted string or identifier"
+                                            .to_string(),
                                     )));
                                 }
                             }
                         } else {
-                            params.push(Param {
-                                key: key.to_string(),
-                                value: None,
-                            });
+                            return Err(c.error(ErrorKind::InvalidParam(format!(
+                                "missing '=' after parameter '{key}' (flags are not supported)"
+                            ))));
                         }
                     }
                     _ => {

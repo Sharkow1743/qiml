@@ -1,4 +1,4 @@
-use crate::model::{Node, NodeBody, Param};
+use crate::model::{Node, NodeBody, Param, ParamValue};
 use std::borrow::Cow;
 
 /// Streaming events emitted by [`Reader`](crate::Reader) and accepted by [`Writer`](crate::Writer)
@@ -57,13 +57,19 @@ impl<'a> NodeStart<'a> {
         self.params
             .iter()
             .find(|p| p.key == key)
-            .and_then(|p| p.value.as_deref())
+            .map(|p| p.value.as_str())
     }
 
-    pub fn has_flag(&self, key: &str) -> bool {
-        self.params
-            .iter()
-            .any(|p| p.key == key && p.value.is_none())
+    pub fn get_value(&self, key: &str) -> Option<&ParamValue> {
+        self.params.iter().find(|p| p.key == key).map(|p| &p.value)
+    }
+
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_string)
+    }
+
+    pub fn get_enum(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_enum)
     }
 
     pub fn into_owned(self) -> NodeStart<'static> {
@@ -135,13 +141,19 @@ impl<'a> NodeLeaf<'a> {
         self.params
             .iter()
             .find(|p| p.key == key)
-            .and_then(|p| p.value.as_deref())
+            .map(|p| p.value.as_str())
     }
 
-    pub fn has_flag(&self, key: &str) -> bool {
-        self.params
-            .iter()
-            .any(|p| p.key == key && p.value.is_none())
+    pub fn get_value(&self, key: &str) -> Option<&ParamValue> {
+        self.params.iter().find(|p| p.key == key).map(|p| &p.value)
+    }
+
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_string)
+    }
+
+    pub fn get_enum(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_enum)
     }
 
     pub fn into_owned(self) -> NodeLeaf<'static> {
@@ -203,13 +215,19 @@ impl<'a> NodeValue<'a> {
         self.params
             .iter()
             .find(|p| p.key == key)
-            .and_then(|p| p.value.as_deref())
+            .map(|p| p.value.as_str())
     }
 
-    pub fn has_flag(&self, key: &str) -> bool {
-        self.params
-            .iter()
-            .any(|p| p.key == key && p.value.is_none())
+    pub fn get_value(&self, key: &str) -> Option<&ParamValue> {
+        self.params.iter().find(|p| p.key == key).map(|p| &p.value)
+    }
+
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_string)
+    }
+
+    pub fn get_enum(&self, key: &str) -> Option<&str> {
+        self.get_value(key).and_then(ParamValue::as_enum)
     }
 
     pub fn into_owned(self) -> NodeValue<'static> {
